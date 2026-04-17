@@ -11,7 +11,8 @@
 .footer {
   width: 100%;
   text-align: center;
-  padding: 1rem 0;
+  height: var(--footer-height, 64px);
+  line-height: var(--footer-height, 64px);
   background: var(--primary-bg);
   color: var(--primary-text);
   border-top: 1px solid var(--border-color);

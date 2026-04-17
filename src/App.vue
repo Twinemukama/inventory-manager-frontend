@@ -62,24 +62,36 @@ onMounted(async () => {
   color: var(--primary-text);
   display: flex;
   flex-direction: column;
+  /* approximate footer height used to keep content above footer and the theme toggle */
+  --footer-height: 64px;
 }
 
 .main-content {
   flex: 1 0 auto;
   padding-top: 60px;
-  padding-bottom: 70px;
+  /* leave space for the fixed footer and for the theme toggle so content isn't covered */
+  padding-bottom: calc(var(--footer-height) + 24px);
   background: var(--primary-bg);
 }
 
 .theme-toggle {
   position: fixed;
   left: 24px;
-  bottom: 5px;
+  /* sit above the footer using the footer height variable */
+  bottom: calc(var(--footer-height) + 12px);
   z-index: 2000;
   background: none;
   border: none;
   box-shadow: none;
   padding: 0;
+}
+
+/* Responsive: on very small screens move toggle slightly inward and reduce size so it doesn't crowd content */
+@media (max-width: 480px) {
+  .theme-toggle { left: 12px; bottom: calc(var(--footer-height) + 8px); }
+  .theme__toggle { width: 5em; height: 2.6em; padding: 0.2em }
+  .theme__toggle:before { width: 2.2em; height: 2.2em }
+  .theme__icon { top: 0.5em; left: 0.5em; width: 1.2em; height: 1.2em }
 }
 
 .theme {
