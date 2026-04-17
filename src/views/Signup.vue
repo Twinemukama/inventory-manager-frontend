@@ -27,12 +27,16 @@
 
       <select
         v-if="companyChoice === 'join'"
-        v-model="companyId"
+        v-model.number="companyId"
         class="signupCompany"
       >
         <option disabled value="">Select a company</option>
-        <option v-for="c in companies" :key="c.id" :value="c.id">
-          {{ c.Name }}
+        <option
+          v-for="c in companies"
+          :key="c.id ?? c.ID ?? c.Id"
+          :value="c.id ?? c.ID ?? c.Id"
+        >
+          {{ c.Name || c.name }}
         </option>
       </select>
 
@@ -79,29 +83,78 @@ const handleSignup = async () => {
       password: password.value,
     }
 
+    // If creating a new company, enforce that the company name is provided and unique
     if (companyChoice.value === 'new') {
-      payload.companyName = companyName.value
+      const name = (companyName.value || '').trim()
+      if (!name) {
+        showToast('Please provide a company name', 'error')
+        return
+      }
+      // case-insensitive uniqueness check against loaded companies
+      const exists = companies.value.some(c => (c.Name || c.name || '').toLowerCase() === name.toLowerCase())
+      if (exists) {
+        showToast('Company name already exists. Please choose another name or select it from the list.', 'error')
+        return
+      }
+      payload.companyName = name
     } else {
-      payload.companyId = companyId.value
+      // joining an existing company: ensure a company is selected and attach its id
+      const selected = companyId.value
+      if (selected === '' || selected === null || selected === undefined) {
+        showToast('Please select a company to join', 'error')
+        return
+      }
+      const idNum = Number(selected)
+      if (Number.isNaN(idNum) || idNum <= 0) {
+        showToast('Please select a valid company to join', 'error')
+        return
+      }
+      // ensure the selected id actually exists in the loaded companies
+      const match = companies.value.find(c => (c.id ?? c.ID ?? c.Id) === idNum)
+      if (!match) {
+        showToast('Selected company not found. Please reload the page and try again.', 'error')
+        return
+      }
+      payload.companyId = idNum
+      // explicitly avoid sending companyName so backend will not create a new company
+      delete payload.companyName
     }
 
-    const res = await signupUser(payload)
-    console.log("Signup response:", res)
+  const res = await signupUser(payload)
+  console.debug("Signup response:", res)
+
+    // If joining an existing company, backend will create the user (unverified)
+    // and create a pending request. Detect that and instruct the user to wait.
+    if (companyChoice.value === 'join') {
+      const status = (res.status || '').toString().toLowerCase()
+      const msg = (res.message || res.error || '').toString().toLowerCase()
+      if (status.includes('pending') || msg.includes('pending') || msg.includes('approval') || msg.includes('waiting')) {
+        showToast("Signup request sent. Wait for company admin approval before logging in.", "info")
+        // Redirect to login and show a small banner indicating pending approval
+        router.push({ path: '/login', query: { pending: '1' } })
+        return
+      }
+    }
 
     if (res.token) {
       setToken(res.token)
       showToast("Sign up successful", "success")
       router.push("/items")
-    } else if (
-      res.message &&
-      res.message.toLowerCase().includes("user created")
-    ) {
-      showToast("Sign up successful! Please login.", "success")
-      router.push("/login")
-    } else if (res.error) {
-      showToast(res.error, "error")
     } else {
-      showToast("Unexpected signup response", "error")
+      const status = (res.status || '').toString().toLowerCase()
+      const msg = (res.message || res.error || '').toString().toLowerCase()
+
+      const hasUser = !!res.user
+
+      if (status.includes('approved') || msg.includes('approved') || msg.includes('user created') || msg.includes('company') || (hasUser && companyChoice.value === 'new')) {
+        showToast("Sign up successful! Please login.", "success")
+        router.push("/login")
+      } else if (res.error) {
+        showToast(res.error, "error")
+      } else {
+        console.debug('Unexpected signup response body:', res)
+        showToast("Unexpected signup response", "error")
+      }
     }
   } catch (err) {
     showToast("Sign up error", "error")

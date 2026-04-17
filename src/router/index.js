@@ -16,6 +16,12 @@ const routes = [
         component: Signup,
     },
     {
+        path: "/home",
+        name: "Home",
+        component: Home,
+        meta: { requiresAuth: true },
+    },
+    {
         path: "/login",
         name: "Login",
         component: Login,

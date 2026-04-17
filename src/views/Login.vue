@@ -1,6 +1,12 @@
 <template>
 <div class="loginFormdiv">
     <h2 class="loginTitle">Login</h2>
+
+    <div v-if="showPendingBanner" class="pending-banner">
+      Your account is pending approval by the company admin. You'll be able to login once approved.
+      <button class="dismiss" @click="showPendingBanner = false">Dismiss</button>
+    </div>
+
     <form @submit.prevent="handleLogin" class="loginForm">
       <input v-model="email" type="email" placeholder="Email" class="emailInput" />
       <input v-model="password" type="password" placeholder="Password" class="passwordInput" />
@@ -14,7 +20,7 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { loginUser } from '../api/auth'
 import { useAuth } from '../store/auth'
 import { showToast } from '../helpers/toast'
@@ -22,24 +28,33 @@ import { showToast } from '../helpers/toast'
 const email = ref('')
 const password = ref('')
 const router = useRouter()
+const route = useRoute()
 const { setToken, setUser } = useAuth();
+const showPendingBanner = ref(false)
 
 const handleLogin = async () => {
   try {
     const res = await loginUser({ email: email.value, password: password.value })
     if (res.token) {
       setToken(res.token);
-      setUser(res.user); // Assuming the response contains user data
+      setUser(res.user || null); // set user data if provided
       showToast("Login successful", "success");
-      router.push("/items");
-  } else {
-    showToast("Invalid Credentials", "error");
-  }
-}
-   catch (err) {
+      router.push("/home");
+    } else if (res.error) {
+      showToast(res.error, "error");
+    } else if (res.message) {
+      showToast(res.message, "error");
+    } else {
+      showToast("Invalid Credentials", "error");
+    }
+  } catch (err) {
     showToast("Login Failed", "error")
   }
 }
+
+onMounted(() => {
+  if (route.query.pending === '1') showPendingBanner.value = true
+})
 </script>
 
 <style scoped>
